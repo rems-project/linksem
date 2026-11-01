@@ -48,7 +48,7 @@ for synthetic expressions and flags exercising every constructor nested
 (`if`, `and`, ranges with negative bounds, `~~`, negative constants, names with
 `-` and `$`), plus five malformed strings that must be rejected: 1202 checks,
 none failing.  The same check runs in Lean at every report read by archsem-iris
-(`Linksem.lean`), against the lem-lean-generated copies of both functions.
+(`Linksem-derived.lean`), against the lem-lean-generated copies of both functions.
 `make && make install` in the `ocaml551` switch; `objcheck` was not rebuilt
 (nothing it uses changed in behaviour except the lenient table parsing).
 
