@@ -105,3 +105,9 @@ rules for the validation harnesses in particular are also in
   belongs to; and add a paragraph on each new strand of work to notes014
   with the dates and the commits.  The usual rule that committed notes are
   not edited does not apply to these three.
+- (Added 2026-11-01.) A new note opens with the verbatim, timestamped prompt;
+  right after it, before the note's own remark, comes one line with the
+  author's best estimate of the wall-clock duration of the work the note
+  reports, not counting work already reported in earlier notes (the plan's
+  time belongs to the plan note); based on the prompt timestamps and the
+  commit times.
