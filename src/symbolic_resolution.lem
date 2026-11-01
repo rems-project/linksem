@@ -126,6 +126,145 @@ and string_of_sym_flag f =
   | SBoth f1 f2 -> "(" ^ string_of_sym_flag f1 ^ " and " ^ string_of_sym_flag f2 ^ ")"
   end
 
+(* Claude: the inverse of string_of_sym_expr and string_of_sym_flag (1 November 2026), so
+   that the expressions a report prints can be read back, by consumers of the reports
+   (the Lean side of archsem-iris reads resolve reports) as well as for round-trip checks.
+   For every e, sym_expr_of_string (string_of_sym_expr e) = Success e, provided the names
+   in e contain no space, parenthesis or leading "~", are not the keywords if/then/else/and,
+   symbol/got/var/flag, and do not have the form of a number; the same for flags.
+
+   The printed syntax is fully parenthesised, so no precedence is needed: a token is a
+   parenthesis, a "~", or a maximal run of other non-space characters (a name, a number, an
+   operator or a keyword; the printer puts spaces around binary operators and keywords).
+   Numbers are hex with a 0x prefix (constants) or decimal (range bounds), with an optional
+   leading "-". *)
+val sym_tokens_helper : list char -> list string -> list char -> list string
+let rec sym_tokens_helper cur acc cs =
+  let flush acc = match cur with [] -> acc | _ -> unchars (List.reverse cur) :: acc end in
+  match cs with
+  | [] -> List.reverse (flush acc)
+  | c :: rest ->
+    if c = #' ' then sym_tokens_helper [] (flush acc) rest
+    else if c = #'(' || c = #')' || c = #'~' then sym_tokens_helper [] (unchars [c] :: flush acc) rest
+    else sym_tokens_helper (c :: cur) acc rest
+  end
+
+val sym_tokens : string -> list string
+let sym_tokens s = sym_tokens_helper [] [] (chars s)
+
+(* a number token, hex or decimal, optionally negative *)
+val integer_of_sym_token : string -> maybe integer
+let integer_of_sym_token t =
+  let (neg, digits) = if starts_with "-" t then (true, string_drop 1 t) else (false, t) in
+  match as_maybe (natural_of_number_string digits) with
+  | Just n -> Just (if neg then 0 - integerFromNatural n else integerFromNatural n)
+  | Nothing -> Nothing
+  end
+
+val sym_binop_of_string : string -> maybe sym_binop
+let sym_binop_of_string s =
+  match s with
+  | "+" -> Just SAdd | "-" -> Just SSub | "&" -> Just SAnd | "|" -> Just SOr | "^" -> Just SXor
+  | "<<" -> Just SShl | ">>" -> Just SShr | _ -> Nothing
+  end
+
+val expect_sym_token : string -> list string -> error (list string)
+let expect_sym_token t ts =
+  match ts with
+  | t' :: rest -> if t' = t then return rest else fail ("sym_expr_of_string: expected " ^ t ^ " but found " ^ t')
+  | [] -> fail ("sym_expr_of_string: expected " ^ t ^ " at the end")
+  end
+
+(* recursive descent over the tokens, returning the value and the remaining tokens *)
+val sym_expr_of_tokens : list string -> error (sym_expr * list string)
+val sym_flag_of_tokens : list string -> error (sym_flag * list string)
+let rec sym_expr_of_tokens ts =
+  match ts with
+  | [] -> fail "sym_expr_of_string: unexpected end of expression"
+  | "~" :: rest -> sym_expr_of_tokens rest >>= fun (a, rest) -> return (SNot a, rest)
+  | "(" :: "if" :: rest ->
+    sym_flag_of_tokens rest >>= fun (f, rest) ->
+    expect_sym_token "then" rest >>= fun rest ->
+    sym_expr_of_tokens rest >>= fun (a, rest) ->
+    expect_sym_token "else" rest >>= fun rest ->
+    sym_expr_of_tokens rest >>= fun (b, rest) ->
+    expect_sym_token ")" rest >>= fun rest ->
+    return (SIte f a b, rest)
+  | "(" :: rest ->
+    sym_expr_of_tokens rest >>= fun (a, rest) ->
+    (match rest with
+     | o :: rest ->
+       (match sym_binop_of_string o with
+        | Just o ->
+          sym_expr_of_tokens rest >>= fun (b, rest) ->
+          expect_sym_token ")" rest >>= fun rest ->
+          return (SBin o a b, rest)
+        | Nothing -> fail ("sym_expr_of_string: expected a binary operator but found " ^ o)
+        end)
+     | [] -> fail "sym_expr_of_string: unexpected end of expression"
+     end)
+  | "symbol" :: "(" :: s :: ")" :: rest -> return (SSymbol s, rest)
+  | "got" :: "(" :: s :: ")" :: rest -> return (SGotSlot s, rest)
+  | "var" :: "(" :: v :: ")" :: rest -> return (SVar v, rest)
+  | t :: rest ->
+    (match integer_of_sym_token t with
+     | Just x -> return (SConst x, rest)
+     | Nothing -> return (SSection t, rest)
+     end)
+  end
+and sym_flag_of_tokens ts =
+  match ts with
+  | "flag" :: "(" :: s :: ")" :: rest -> return (SFlag s, rest)
+  | lo :: "<=" :: rest ->
+    (match integer_of_sym_token lo with
+     | Just lo ->
+       sym_expr_of_tokens rest >>= fun (e, rest) ->
+       expect_sym_token "<" rest >>= fun rest ->
+       (match rest with
+        | hi :: rest ->
+          (match integer_of_sym_token hi with
+           | Just hi -> return (SInRange e lo hi, rest)
+           | Nothing -> fail ("sym_expr_of_string: expected a number but found " ^ hi)
+           end)
+        | [] -> fail "sym_expr_of_string: unexpected end of range"
+        end)
+     | Nothing -> fail ("sym_expr_of_string: expected a number but found " ^ lo)
+     end)
+  | "(" :: rest ->
+    (* "(e) = 0" for a parenthesised e, or "(f and g)": the first reading is tried, and the
+       second taken when it fails or is not followed by "= 0" *)
+    (match sym_expr_of_tokens ts with
+     | Success (e, "=" :: "0" :: rest) -> return (SIsZero e, rest)
+     | _ ->
+       sym_flag_of_tokens rest >>= fun (f, rest) ->
+       expect_sym_token "and" rest >>= fun rest ->
+       sym_flag_of_tokens rest >>= fun (g, rest) ->
+       expect_sym_token ")" rest >>= fun rest ->
+       return (SBoth f g, rest)
+     end)
+  | _ ->
+    sym_expr_of_tokens ts >>= fun (e, rest) ->
+    expect_sym_token "=" rest >>= fun rest ->
+    expect_sym_token "0" rest >>= fun rest ->
+    return (SIsZero e, rest)
+  end
+
+val sym_expr_of_string : string -> error sym_expr
+let sym_expr_of_string s =
+  sym_expr_of_tokens (sym_tokens s) >>= fun (e, rest) ->
+  match rest with
+  | [] -> return e
+  | t :: _ -> fail ("sym_expr_of_string: unexpected " ^ t ^ " after the expression in " ^ s)
+  end
+
+val sym_flag_of_string : string -> error sym_flag
+let sym_flag_of_string s =
+  sym_flag_of_tokens (sym_tokens s) >>= fun (f, rest) ->
+  match rest with
+  | [] -> return f
+  | t :: _ -> fail ("sym_flag_of_string: unexpected " ^ t ^ " after the flag in " ^ s)
+  end
+
 (* the sections an expression's value depends on *)
 (* Claude: a very simple simplifier for rendering: additions of the constant
    zero are dropped (the relocation interpreters build S + A with an explicit,

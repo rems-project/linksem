@@ -201,10 +201,17 @@ val take_table_rows : nat -> list (list string) -> nat -> list report_line -> er
 let rec take_table_rows ncols acc n ls =
   match ls with
   | Line_row r :: rest ->
-    if List.length r <> ncols then
+    if List.length r < ncols then
       fail ("report line " ^ stringFromNat n ^ ": row has " ^ stringFromNat (List.length r)
             ^ " cells but the header has " ^ stringFromNat ncols)
-    else take_table_rows ncols (r :: acc) (n + 1) rest
+    else
+      (* Claude: a row with more cells than the header is one whose last cell itself contains
+         " | " (a symbolic expression with the "|" operator, in a resolve report): the extra
+         cells are rejoined into the last column, which reproduces the cell exactly since the
+         rendering separates cells by " | " and trims them *)
+      let r' = if List.length r = ncols then r
+               else List.take (ncols - 1) r ++ [String.concat " | " (List.drop (ncols - 1) r)] in
+      take_table_rows ncols (r' :: acc) (n + 1) rest
   | _ -> return (List.reverse acc, n, ls)
   end
 

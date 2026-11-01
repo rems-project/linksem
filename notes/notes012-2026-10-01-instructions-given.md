@@ -219,3 +219,5 @@ those for `validation/dwarf-expr` in its `notes/`.
 
 98. (2026-10-01 06:43)  Earlier, when looking at one part of the validation work, I asked you to make two notes, one containing the general instructions applying to all this work, and a verbatim record of all the relevant prompts.  Those are in linksem/validation/dwarf/notes/{notes001,notes002}.  Now do the same, but for all the work done since 2026-09-01.  And write a brief summary of all of that work.  Do this both for the changes to linksem, putting those notes in linksem/notes, and, separately, for the changes to read-dwarf, putting those changes in read-dwarf/notes/
 
+
+99. (2026-11-01 13:42) For the report parser, replace it as you describe.  For the expression parser, add to linksem a parser inverse of string_of_sym_expr, and then use that.   [given in the archsem-iris context: the Lean there had its own parsers for objcheck's report format and for the printed symbolic expressions; the first was replaced by the lem-lean output for report_format.lem, the second by a new linksem function]

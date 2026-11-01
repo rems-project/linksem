@@ -61,3 +61,11 @@ Alongside: a speculative experiment on exporting the Lem model to Lean with
 the lem-lean fork (recorded in read-dwarf-private3's `notes035`), and the
 read-dwarf changes that followed each linksem step
 (`read-dwarf/notes/notes003-2026-10-01-summary-since-september.md`).
+
+On 2026-11-01, for the Lean proofs in archsem-iris that read `objcheck
+resolve` reports, `symbolic_resolution.lem` gained `sym_expr_of_string` and
+`sym_flag_of_string`, inverses of the printers `string_of_sym_expr` and
+`string_of_sym_flag`, and `report_format.lem`'s `take_table_rows` was made
+to rejoin extra cells into the last column, since a value containing the `|`
+operator had made linksem's own `resolve` reports unparseable by
+`parse_report` (`notes016`; one commit on `reloc-new-ps`).
