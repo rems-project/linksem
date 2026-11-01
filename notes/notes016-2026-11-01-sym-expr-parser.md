@@ -59,3 +59,29 @@ def`; the archsem-iris copy adds a fuel argument (the flag parser re-reads
 its tokens as an expression first, so the token list alone does not
 decrease).  Declaring the termination in the Lem, as `notes015` discusses,
 would remove that difference.
+
+## Addendum (2026-11-01, afternoon): the relocations' checks in `resolve` reports
+
+Prompt (verbatim; archsem-iris context, the part concerning linksem):
+
+> 14:23: Add to the plan a check, using objcheck, that when loaded and running
+> (at a breakpoint at the start of main()) the memory contents do match what
+> the linksem evaluator of the symbolic section contents would be for the
+> section base addresses when loaded and running.  Then adapt the CN
+> annotations within the example to be correct for this new example.  Then
+> follow the plan.
+
+(Claude:) The plan (archsem-private `notes075`) needs the relocations' checks
+as hypotheses of the Lean theorem, so `resolve` reports now print them.
+`sym_flag_of_sym_check : sym_check -> sym_flag` renders a check as a flag
+that holds in an environment iff `run_sym_check` accepts there
+(`SCheck_overflow e lo hi` as `SInRange e lo hi`; `SCheck_alignment e n` as
+`SIsZero (e & (2^n - 1))`; `SCheck_equal _ a b` as `SIsZero (a - b)`), and
+`render_sym_section_words`/`render_sym_section` append, after the words
+table, a comment line and a `check | condition` table (kind: `overflow`,
+`alignment`, `equal NAME`; the flag printed by `string_of_sym_flag`, so
+`sym_flag_of_string` reads it back), absent when a section has no checks.
+The comment line is needed because the report format reads consecutive rows
+as one table.  The `checks = n` key is unchanged.  Rebuilt and installed;
+`objcheck` rebuilt; the archsem-iris reports regenerated and read back by the
+Lean side with the round-trip check.

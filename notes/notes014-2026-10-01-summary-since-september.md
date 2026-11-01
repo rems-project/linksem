@@ -68,4 +68,7 @@ resolve` reports, `symbolic_resolution.lem` gained `sym_expr_of_string` and
 `string_of_sym_flag`, and `report_format.lem`'s `take_table_rows` was made
 to rejoin extra cells into the last column, since a value containing the `|`
 operator had made linksem's own `resolve` reports unparseable by
-`parse_report` (`notes016`; one commit on `reloc-new-ps`).
+`parse_report` (`notes016`; one commit on `reloc-new-ps`).  Later the same day, `resolve` reports gained a
+`check | condition` table per section, the relocations' checks printed as
+flags (`sym_flag_of_sym_check`), for the Lean proofs to take as hypotheses
+(`notes016` addendum).

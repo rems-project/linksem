@@ -671,6 +671,37 @@ let rec word_rows en ss len off words acc =
   | [] -> let n = min 4 (len - off) in word_rows en ss len (off + n) [] (concrete_word_row en ss off n :: acc)
   end
 
+(* Claude (1 November 2026): a relocation's check as a flag, so that it can be printed with
+   string_of_sym_flag and read back with sym_flag_of_string: the check holds in an
+   environment iff the flag evaluates to true there (run_sym_check / eval_sym_flag) *)
+val sym_flag_of_sym_check : sym_check -> sym_flag
+let sym_flag_of_sym_check c =
+  match c with
+  | SCheck_overflow e lo hi -> SInRange e lo hi
+  | SCheck_alignment e n -> SIsZero (SBin SAnd e (SConst (integerFromNatural (two_to n - 1))))
+  | SCheck_equal _ a b -> SIsZero (SBin SSub a b)
+  end
+
+val string_of_sym_check_kind : sym_check -> string
+let string_of_sym_check_kind c =
+  match c with
+  | SCheck_overflow _ _ _ -> "overflow"
+  | SCheck_alignment _ _ -> "alignment"
+  | SCheck_equal what _ _ -> "equal " ^ what
+  end
+
+(* the checks table of a section block: one row per check, its kind and the flag; absent when
+   there are no checks.  The comment line separates it from the words table, since the report
+   format reads consecutive rows as one table. *)
+val check_rows : sym_section -> report
+let check_rows ss =
+  match ss.sec_checks with
+  | [] -> []
+  | cs -> [Report_comment "the relocations' checks: each must hold where the object is linked"
+          ; Report_table ["check"; "condition"]
+             (List.map (fun c -> [string_of_sym_check_kind c; string_of_sym_flag (sym_flag_of_sym_check c)]) cs)]
+  end
+
 val render_sym_section_words : endianness -> sym_section -> report
 let render_sym_section_words en ss =
   let len = Byte_sequence.length ss.sec_bytes in
@@ -679,6 +710,7 @@ let render_sym_section_words en ss =
   ; Report_key "symbolic_words" (show (List.length ss.sec_words)) Nothing
   ; Report_key "checks" (show (List.length ss.sec_checks)) Nothing
   ; Report_table ["offset"; "width"; "value"] (word_rows en ss len 0 ss.sec_words [])]
+  ++ check_rows ss
 
 (* the symbolic overlay of a section, for inspection *)
 val render_sym_section : sym_section -> report
@@ -689,3 +721,4 @@ let render_sym_section ss =
   ; Report_key "checks" (show (List.length ss.sec_checks)) Nothing
   ; Report_table ["offset"; "width"; "value"]
       (List.map (fun (off, w) -> [hex_of_natural off; show w.sw_width; string_of_sym_expr w.sw_value]) ss.sec_words)]
+  ++ check_rows ss

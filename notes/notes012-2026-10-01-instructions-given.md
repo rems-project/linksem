@@ -221,3 +221,5 @@ those for `validation/dwarf-expr` in its `notes/`.
 
 
 99. (2026-11-01 13:42) For the report parser, replace it as you describe.  For the expression parser, add to linksem a parser inverse of string_of_sym_expr, and then use that.   [given in the archsem-iris context: the Lean there had its own parsers for objcheck's report format and for the printed symbolic expressions; the first was replaced by the lem-lean output for report_format.lem, the second by a new linksem function]
+
+100. (2026-11-01 14:23) Add to the plan a check, using objcheck, that when loaded and running (at a breakpoint at the start of main()) the memory contents do match what the linksem evaluator of the symbolic section contents would be for the section base addresses when loaded and running.  Then adapt the CN annotations within the example to be correct for this new example.  Then follow the plan.   [archsem-iris context; the plan's step that concerns linksem: resolve reports print the relocations' checks as flags, notes016 addendum]
